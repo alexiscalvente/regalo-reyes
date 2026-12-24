@@ -12,7 +12,17 @@ async function carga() {
   C = c;
 }
 export const foto = (i) => urls[i];
-const lee = () => { try { return { rascados: [], canjes: {}, abierto: null, ...JSON.parse(localStorage.getItem(GUARDA)) }; } catch { return { rascados: [], canjes: {}, abierto: null }; } };
+const lee = () => {
+  let e = {}; try { e = JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch {}
+  e = { rascados: [], canjes: {}, abierto: null, ...e };
+  if (!e.v2) { // repone lo que ya había rascado en el portátil; de lo demás solo respeta lo canjeado
+    const antes = e.rascados; e.rascados = [];
+    const pon = (cupon, dia) => { const a = antes.find((x) => x.cupon === cupon); let pos = a ? a.pos : 0; while (e.rascados.some((x) => x.pos === pos)) pos++; e.rascados.push({ pos, cupon, dia }); };
+    antes.filter((x) => e.canjes[x.cupon] && !C.ya.some((y) => y.cupon === x.cupon)).forEach((x) => e.rascados.push(x));
+    C.ya.forEach((y) => pon(y.cupon, y.dia)); e.v2 = true;
+  }
+  return e;
+};
 const graba = (e) => localStorage.setItem(GUARDA, JSON.stringify(e));
 const diaES = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 const siguiente = () => { let t = Math.ceil(Date.now() / 900000) * 900000; const hoy = diaES(Date.now()); while (diaES(t) === hoy) t += 900000; return new Date(t).toISOString(); };
@@ -21,16 +31,16 @@ const estado = (e) => ({
   rasca: { puede: e.rascados.length < C.cupones.length && !e.rascados.some((x) => x.dia === diaES(Date.now())), quedan: C.cupones.length - e.rascados.length, siguiente: siguiente(), ahora: new Date().toISOString() },
 });
 const falla = (m, e) => { throw Object.assign(new Error(m), { datos: { error: m, ...estado(e) } }); };
+// Primero los fijados, en orden; después, al azar.
+export const elige = (vistos) => { const libres = C.cupones.map((c) => c.id).filter((c) => !vistos.includes(c)); return C.orden.find((c) => libres.includes(c)) || libres[Math.floor(Math.random() * libres.length)]; };
 export async function pide(ruta, cuerpo) {
   await carga(); const e = lee();
-  if (ruta.startsWith('datos')) return { ...C.datos, ...estado(e), abierto: e.abierto, ...(ruta.includes('prueba') ? { todos: C.cupones, primerRasca: C.primerRasca } : {}) };
+  if (ruta.startsWith('datos')) return { ...C.datos, ...estado(e), abierto: e.abierto, ...(ruta.includes('prueba') ? { todos: C.cupones } : {}) };
   if (ruta === 'abierto') { e.abierto ||= new Date().toISOString(); graba(e); return { ok: true }; }
   if (ruta === 'rascar') {
     if (!e.rascados.some((x) => x.pos === cuerpo.pos)) {
       const hoy = diaES(Date.now()); if (e.rascados.some((x) => x.dia === hoy)) falla('Hoy ya has rascado una. Mañana, otra.', e);
-      const libres = C.cupones.map((c) => c.id).filter((c) => !e.rascados.some((x) => x.cupon === c)), primero = !e.rascados.length;
-      // El primero repone el del día 23, que se quedó en el portátil: no gasta el de hoy.
-      e.rascados.push({ pos: cuerpo.pos, cupon: primero ? C.primerRasca : libres[Math.floor(Math.random() * libres.length)], dia: primero ? '2026-12-23' : hoy }); graba(e);
+      e.rascados.push({ pos: cuerpo.pos, cupon: elige(e.rascados.map((x) => x.cupon)), dia: hoy }); graba(e);
     }
     return estado(e);
   }

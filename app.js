@@ -1,4 +1,4 @@
-import { pide, foto, mensaje } from './local.js';
+import { pide, foto, mensaje, elige } from './local.js';
 import { rey, trio, cielo, ruleta, rosconCarga, ruletaFina, caja, camiseta, icono, nombres, nombreRey } from './dibujos.js';
 
 const app = document.getElementById('app'), base = location.pathname.replace(/\/$/, '');
@@ -370,7 +370,7 @@ function cupones() {
   async function pideRasca(pos) {
     if (!PRUEBA) return pide('rascar', { pos });
     const vistos = D.cupones.filter((c) => c.id).map((c) => c.id), libres = D.todos.filter((c) => !vistos.includes(c.id));
-    const c = (!vistos.length && libres.find((x) => x.id === D.primerRasca)) || libres[Math.floor(Math.random() * libres.length)];
+    const c = libres.find((x) => x.id === elige(vistos));
     return { cupones: D.cupones.map((x) => (x.pos === pos ? { pos, estado: 'disponible', ...c } : x)), rasca: { ...D.rasca, puede: false, quedan: D.rasca.quedan - 1 } };
   }
   function rasca(pos) {
