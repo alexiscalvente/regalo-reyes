@@ -35,6 +35,8 @@ const falla = (m, e) => { throw Object.assign(new Error(m), { datos: { error: m,
 export const elige = (vistos) => { const libres = C.cupones.map((c) => c.id).filter((c) => !vistos.includes(c)); return C.orden.find((c) => libres.includes(c)) || libres[Math.floor(Math.random() * libres.length)]; };
 export async function pide(ruta, cuerpo) {
   await carga(); const e = lee();
+  // Con ?rasca se entra directo a los regalos, y así queda para las próximas veces.
+  if (!e.abierto && new URLSearchParams(location.search).has('rasca')) { e.abierto = new Date().toISOString(); graba(e); }
   if (ruta.startsWith('datos')) return { ...C.datos, ...estado(e), abierto: e.abierto, ...(ruta.includes('prueba') ? { todos: C.cupones } : {}) };
   if (ruta === 'abierto') { e.abierto ||= new Date().toISOString(); graba(e); return { ok: true }; }
   if (ruta === 'rascar') {
