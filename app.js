@@ -356,7 +356,7 @@ function cupones() {
   const falta = () => { const t = Math.max(0, Math.ceil((Date.parse(D.rasca.siguiente) - Date.parse(D.rasca.ahora) - (Date.now() - D.rasca.visto)) / 1000)); return [t / 3600, (t / 60) % 60, t % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':'); };
   function cuenta() {
     const r = D.rasca; if (!$('#cuenta')) return; r.visto ??= Date.now();
-    $('#cuenta').innerHTML = `<b>${!r.quedan ? 'Los has rascado todos.' : r.puede ? 'Hoy te toca rascar uno. Elige.' : `Siguiente rasca en ${falta()}`}</b>`;
+    $('#cuenta').innerHTML = `<b>${!r.quedan ? 'Los has rascado todos.' : r.puede ? (r.hoy > 1 ? `Hoy puedes rascar ${r.hoy}. Elige.` : 'Hoy te toca rascar uno. Elige.') : `Siguiente rasca en ${falta()}`}</b>`;
   }
   function lista() {
     cuenta();
@@ -371,7 +371,7 @@ function cupones() {
     if (!PRUEBA) return pide('rascar', { pos });
     const vistos = D.cupones.filter((c) => c.id).map((c) => c.id), libres = D.todos.filter((c) => !vistos.includes(c.id));
     const c = libres.find((x) => x.id === elige(vistos));
-    return { cupones: D.cupones.map((x) => (x.pos === pos ? { pos, estado: 'disponible', ...c } : x)), rasca: { ...D.rasca, puede: false, quedan: D.rasca.quedan - 1 } };
+    return { cupones: D.cupones.map((x) => (x.pos === pos ? { pos, estado: 'disponible', ...c } : x)), rasca: { ...D.rasca, puede: D.rasca.hoy > 1, hoy: Math.max(0, (D.rasca.hoy || 1) - 1), quedan: D.rasca.quedan - 1 } };
   }
   function rasca(pos) {
     const f = $('form', dlg); f.onsubmit = (e) => e.preventDefault();

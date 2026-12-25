@@ -26,9 +26,11 @@ const lee = () => {
 const graba = (e) => localStorage.setItem(GUARDA, JSON.stringify(e));
 const diaES = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 const siguiente = () => { let t = Math.ceil(Date.now() / 900000) * 900000; const hoy = diaES(Date.now()); while (diaES(t) === hoy) t += 900000; return new Date(t).toISOString(); };
+// Uno al día, salvo hasta llegar a C.seguidos destapados, que se pueden rascar del tirón.
+const hoyPuede = (e) => Math.min(C.cupones.length - e.rascados.length, Math.max(C.seguidos - e.rascados.length, e.rascados.some((x) => x.dia === diaES(Date.now())) ? 0 : 1));
 const estado = (e) => ({
   cupones: C.cupones.map((_, pos) => { const r = e.rascados.find((x) => x.pos === pos), c = r && C.cupones.find((x) => x.id === r.cupon); return c ? { pos, estado: 'disponible', ...c, ...e.canjes[c.id] } : { pos, estado: 'tapado' }; }),
-  rasca: { puede: e.rascados.length < C.cupones.length && !e.rascados.some((x) => x.dia === diaES(Date.now())), quedan: C.cupones.length - e.rascados.length, siguiente: siguiente(), ahora: new Date().toISOString() },
+  rasca: { puede: hoyPuede(e) > 0, hoy: hoyPuede(e), quedan: C.cupones.length - e.rascados.length, siguiente: siguiente(), ahora: new Date().toISOString() },
 });
 const falla = (m, e) => { throw Object.assign(new Error(m), { datos: { error: m, ...estado(e) } }); };
 // Primero los fijados, en orden; después, al azar.
@@ -41,7 +43,7 @@ export async function pide(ruta, cuerpo) {
   if (ruta === 'abierto') { e.abierto ||= new Date().toISOString(); graba(e); return { ok: true }; }
   if (ruta === 'rascar') {
     if (!e.rascados.some((x) => x.pos === cuerpo.pos)) {
-      const hoy = diaES(Date.now()); if (e.rascados.some((x) => x.dia === hoy)) falla('Hoy ya has rascado una. Mañana, otra.', e);
+      const hoy = diaES(Date.now()); if (!hoyPuede(e)) falla('Hoy ya has rascado una. Mañana, otra.', e);
       e.rascados.push({ pos: cuerpo.pos, cupon: elige(e.rascados.map((x) => x.cupon)), dia: hoy }); graba(e);
     }
     return estado(e);
